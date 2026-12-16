@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Security
+
+- Redact reflected credentials in API error messages and codes. Retain only
+  numeric line and column details. Reject blank revision and permit identifiers.
+- **Breaking change.** Token-bearing requests reject redirects. Configure the
+  final server or reverse-proxy URL directly.
+
 ## [0.2.2] - 2026-12-16
 
 ### Changed

@@ -21,6 +21,7 @@ function revision(value: unknown, field: string): ObjectValue {
   const data = object(value, field)
   string(data.hash, `${field}.hash`)
   string(data.loaded_at, `${field}.loaded_at`)
+  if (!data.hash.trim() || !data.loaded_at.trim()) throw new Error(`${field} needs a hash and load timestamp.`)
   return data
 }
 function policyVersion(value: unknown): PolicyVersion {
@@ -111,7 +112,7 @@ export function validateAuthorization(value: unknown, request: AuthorizeRequest,
     const allowed = result.decision === 'Allow'
     if (detail === 'brief') {
       string(result.policy_id, 'Policy ID')
-      if (allowed !== Boolean(result.policy_id)) throw new Error('Decision and policy ID disagree.')
+      if (allowed ? !result.policy_id.trim() : result.policy_id !== '') throw new Error('Decision and policy ID disagree.')
     } else {
       if (!Array.isArray(result.policy) || allowed !== Boolean(result.policy.length)) throw new Error('Decision and policy array disagree.')
       result.policy.forEach((value) => {
@@ -119,7 +120,7 @@ export function validateAuthorization(value: unknown, request: AuthorizeRequest,
         string(policy.literal, 'Policy literal')
         string(policy.cedar_id, 'Cedar policy ID')
         object(policy.json, 'Policy JSON')
-        if (!policy.literal || !policy.cedar_id) throw new Error('Permit policy must include a literal and Cedar ID.')
+        if (!policy.literal || !policy.cedar_id.trim()) throw new Error('Permit policy must include a literal and Cedar ID.')
       })
     }
   })

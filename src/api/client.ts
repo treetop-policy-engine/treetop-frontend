@@ -57,6 +57,28 @@ export class TreetopApiError extends Error {
   }
 }
 
+function parseApiError(body: string, token?: string): ApiErrorBody | string {
+  const redact = (value: string) => token ? value.replaceAll(token, '<redacted>') : value
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(body)
+  } catch {
+    return redact(body)
+  }
+  if (typeof parsed === 'string') return redact(parsed)
+  if (!parsed || typeof parsed !== 'object') return {}
+  const result: ApiErrorBody = {}
+  if ('error' in parsed && typeof parsed.error === 'string') result.error = redact(parsed.error)
+  if ('code' in parsed && typeof parsed.code === 'string') result.code = redact(parsed.code)
+  if ('details' in parsed && parsed.details && typeof parsed.details === 'object') {
+    const details = parsed.details
+    result.details = {}
+    if ('line' in details && typeof details.line === 'number') result.details.line = details.line
+    if ('column' in details && typeof details.column === 'number') result.details.column = details.column
+  }
+  return result
+}
+
 function normalizeBaseUrl(value: string): string {
   const trimmed = value.trim().replace(/\/+$/, '')
   return trimmed.endsWith('/api/v1') ? trimmed.slice(0, -7) : trimmed
@@ -108,6 +130,7 @@ export class TreetopClient {
     const protectedPath = path === '/metrics' || path === '/api/v1' || path.startsWith('/api/v1/')
     const response = await fetch(`${this.baseUrl}${path}`, {
       ...init,
+      ...(protectedPath && this.#accessToken ? { redirect: 'error' as const } : {}),
       headers: {
         Accept: 'application/json',
         ...(protectedPath && this.#accessToken ? { Authorization: `Bearer ${this.#accessToken}` } : {}),
@@ -124,17 +147,7 @@ export class TreetopClient {
         })
       }
       const body = await response.text()
-      let parsed: ApiErrorBody | string = body || response.statusText
-      try {
-        parsed = JSON.parse(body) as ApiErrorBody
-      } catch {
-        // Plain-text operational errors are valid responses.
-      }
-      if (this.#accessToken) {
-        if (typeof parsed === 'string') parsed = parsed.replaceAll(this.#accessToken, '<redacted>')
-        else if (parsed.error) parsed = { ...parsed, error: parsed.error.replaceAll(this.#accessToken, '<redacted>') }
-      }
-      throw new TreetopApiError(response.status, parsed)
+      throw new TreetopApiError(response.status, parseApiError(body || response.statusText, this.#accessToken))
     }
 
     const contentType = response.headers.get('content-type') ?? ''

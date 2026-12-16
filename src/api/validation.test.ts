@@ -29,6 +29,21 @@ describe('strict current API responses', () => {
     expect(() => validateVersion(version)).toThrow()
   })
 
+  it.each(['hash', 'loaded_at'] as const)('rejects matching blank %s fields', (field) => {
+    const response = batch()
+    response.version[field] = ' '
+    response.results[0].result.version[field] = ' '
+    expect(() => validateAuthorization(response, request, 'brief')).toThrow('hash and load timestamp')
+  })
+
+  it('rejects blank policy IDs for brief and full permits', () => {
+    const response = batch()
+    response.results[0].result.policy_id = ' '
+    expect(() => validateAuthorization(response, request, 'brief')).toThrow('policy ID')
+    Object.assign(response.results[0].result, { policy: [{ literal: 'permit', cedar_id: ' ', json: {} }] })
+    expect(() => validateAuthorization(response, request, 'full')).toThrow('Cedar ID')
+  })
+
   it.each(['request_limits', 'request_context'])('rejects missing %s', (field) => {
     const status = structuredClone(statusResponse)
     Reflect.deleteProperty(status, field)
