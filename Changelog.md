@@ -2,6 +2,19 @@
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-16
+
+### Changed
+
+- Generate the API and run live browser and demo tests against REST 0.4.0.
+- Refresh Vite, Playwright, ESLint, jsdom, icons, types and the setup-node
+  action. Keep TypeScript 5.9.3 for openapi-typescript's TypeScript 5 peer.
+- Build with Node 24.24.0, serve with nginx 1.30.9 and use Python 3.15 for demo fixtures.
+
+### Security
+
+- Update the npm lockfile to resolve the cross-spawn and minimatch advisories.
+
 ## [0.2.1] - 2026-11-25
 
 ### Changed
