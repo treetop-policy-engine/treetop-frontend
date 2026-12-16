@@ -1,5 +1,11 @@
 # Migration guide
 
+## Authenticated API requests
+
+Point each profile at the final API endpoint. Bearer requests no longer
+follow redirects. Use HTTPS outside loopback. Ensure proxies preserve
+nonblank version hashes, load timestamps and permit identifiers.
+
 ## Frontend 0.2.2 with REST 0.4.0
 
 Rebuild the workbench with `npm ci` and `npm run build` or use the published

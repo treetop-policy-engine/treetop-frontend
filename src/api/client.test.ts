@@ -12,6 +12,7 @@ describe('TreetopClient access tokens', () => {
   it('adds Bearer authorization only to protected paths', async () => {
     const requests: Array<{ url: string; authorization: string | null }> = []
     vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+      if (new Headers(init?.headers).has('Authorization')) expect(init?.redirect).toBe('error')
       requests.push({
         url: String(input),
         authorization: new Headers(init?.headers).get('Authorization'),
@@ -56,7 +57,10 @@ describe('TreetopClient access tokens', () => {
 
   it('redacts a token echoed by a non-authentication error', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(
-      JSON.stringify({ error: 'bad secret-token', code: 'bad_request' }),
+      JSON.stringify({
+        error: 'bad secret-token', code: 'bad_secret-token',
+        details: { line: 12, column: 'secret-token', extra: 'secret-token' },
+      }),
       { status: 400, headers: { 'Content-Type': 'application/json' } },
     )))
     const client = new TreetopClient('/treetop-api', { accessToken: 'secret-token' })
@@ -64,6 +68,13 @@ describe('TreetopClient access tokens', () => {
     const error = await client.status().catch((cause: unknown) => cause)
 
     expect((error as Error).message).toBe('bad <redacted>')
+    expect(error).toMatchObject({ code: 'bad_<redacted>', details: { line: 12 } })
+    expect(JSON.stringify(error)).not.toContain('secret-token')
+  })
+
+  it.each(['null', '{"error":123}', '[]'])('handles malformed JSON error envelopes (%s)', async (body) => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(body, { status: 400 })))
+    await expect(new TreetopClient('/').status()).rejects.toThrow('Request failed (400)')
   })
 
   it('rejects malformed tokens and non-loopback plaintext servers without echoing tokens', () => {
