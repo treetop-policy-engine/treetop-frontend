@@ -1,5 +1,12 @@
 # Migration guide
 
+## Frontend 0.2.2 with REST 0.4.0
+
+Rebuild the workbench with `npm ci` and `npm run build` or use the published
+image. Demos and API generation pin the REST 0.4.0 source. Rebuild and re-sign
+policy archives with Bundle CLI 0.5.0 before upgrading the server. No browser
+profile or HTTP request changes are needed.
+
 ## Frontend 0.2.1 with REST 0.3.0
 
 Rebuild the workbench using the REST 0.3.0 OpenAPI description. API generation,

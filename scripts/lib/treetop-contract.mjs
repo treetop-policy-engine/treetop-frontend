@@ -1,2 +1,2 @@
-export const REST_REF = 'e80f966472d68af3faf17ef2b645ce5aa35d1d0e'
-export const REST_VERSION = '0.3.0'
+export const REST_REF = '2d7e0ca54b76281b84313919b7d203ff92e3589c'
+export const REST_VERSION = '0.4.0'

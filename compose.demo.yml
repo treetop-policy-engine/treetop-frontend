@@ -2,7 +2,7 @@ name: treetop-demo
 
 services:
   fixtures:
-    image: python:3.14-alpine
+    image: python:3.15-alpine
     working_dir: /data
     volumes:
       - ./demo/environments/${TREETOP_DEMO:-documents}:/data:ro,Z
@@ -15,7 +15,7 @@ services:
 
   server:
     build:
-      context: https://github.com/treetop-policy-engine/treetop-rest.git#e80f966472d68af3faf17ef2b645ce5aa35d1d0e
+      context: https://github.com/treetop-policy-engine/treetop-rest.git#2d7e0ca54b76281b84313919b7d203ff92e3589c
     depends_on:
       fixtures:
         condition: service_healthy
