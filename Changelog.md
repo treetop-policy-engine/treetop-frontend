@@ -9,6 +9,11 @@
 - **Breaking change.** Token-bearing requests reject redirects. Configure the
   final server or reverse-proxy URL directly.
 
+### Breaking changes
+
+- Policy lookups now reject empty, `.` and `..` user IDs before sending
+  requests. Use a distinct user ID. Other IDs still use URL encoding.
+
 ## [0.2.2] - 2026-12-16
 
 ### Changed
