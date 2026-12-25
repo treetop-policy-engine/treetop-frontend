@@ -1,5 +1,11 @@
 # Migration guide
 
+## Unreleased policy lookups
+
+Use a nonempty user ID other than `.` or `..` for both JSON and raw Cedar
+lookups. Browsers can interpret these values as path navigation. Embedded
+slashes, question marks and fragments remain encoded as part of the ID.
+
 ## Authenticated API requests
 
 Point each profile at the final API endpoint. Bearer requests no longer

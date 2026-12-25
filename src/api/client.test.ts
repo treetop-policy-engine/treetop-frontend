@@ -9,6 +9,23 @@ function ok(body = '{}', contentType = 'application/json') {
 describe('TreetopClient access tokens', () => {
   afterEach(() => vi.unstubAllGlobals())
 
+  it.each(['', '.', '..'])('rejects an ambiguous policy path for user "%s" before fetching', async (user) => {
+    const fetchMock = vi.fn(async () => ok())
+    vi.stubGlobal('fetch', fetchMock)
+    const client = new TreetopClient('https://example.com')
+    await expect(client.userPolicies(user)).rejects.toThrow(/user/i)
+    await expect(client.userPoliciesRaw(user)).rejects.toThrow(/user/i)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('keeps reserved characters inside the user path segment', async () => {
+    const fetchMock = vi.fn(async () => ok('policy', 'text/plain'))
+    vi.stubGlobal('fetch', fetchMock)
+    const client = new TreetopClient('https://example.com')
+    await client.userPoliciesRaw('a/b?#')
+    expect(fetchMock).toHaveBeenCalledWith('https://example.com/api/v1/policies/a%2Fb%3F%23?format=raw', expect.anything())
+  })
+
   it('adds Bearer authorization only to protected paths', async () => {
     const requests: Array<{ url: string; authorization: string | null }> = []
     vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request, init?: RequestInit) => {

@@ -114,6 +114,14 @@ type TreetopClientOptions = {
   onUnauthorized?: () => void
 }
 
+function userPolicyPath(user: string): string {
+  // encodeURIComponent leaves dot segments intact, so the browser would navigate.
+  if (!user || user === '.' || user === '..') {
+    throw new Error("Enter a nonempty user ID other than '.' or '..'.")
+  }
+  return `/api/v1/policies/${encodeURIComponent(user)}`
+}
+
 export class TreetopClient {
   readonly baseUrl: string
   readonly #accessToken?: string
@@ -180,19 +188,19 @@ export class TreetopClient {
     return validateAuthorization(response, body, detail)
   }
 
-  userPolicies(user: string, namespaces: string[] = [], groups: string[] = []) {
+  async userPolicies(user: string, namespaces: string[] = [], groups: string[] = []) {
     const query = new URLSearchParams()
     namespaces.forEach((namespace) => query.append('namespaces[]', namespace))
     groups.forEach((group) => query.append('groups[]', group))
     const suffix = query.size ? `?${query.toString()}` : ''
-    return this.request<UserPolicies>(`/api/v1/policies/${encodeURIComponent(user)}${suffix}`)
+    return this.request<UserPolicies>(`${userPolicyPath(user)}${suffix}`)
   }
 
-  userPoliciesRaw(user: string, namespaces: string[] = [], groups: string[] = []) {
+  async userPoliciesRaw(user: string, namespaces: string[] = [], groups: string[] = []) {
     const query = new URLSearchParams({ format: 'raw' })
     namespaces.forEach((namespace) => query.append('namespaces[]', namespace))
     groups.forEach((group) => query.append('groups[]', group))
-    return this.request<string>(`/api/v1/policies/${encodeURIComponent(user)}?${query.toString()}`, {
+    return this.request<string>(`${userPolicyPath(user)}?${query.toString()}`, {
       headers: { Accept: 'text/plain' },
     })
   }
