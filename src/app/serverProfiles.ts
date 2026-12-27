@@ -1,3 +1,5 @@
+import { isServerUrl, SERVER_URL_ERROR, trimServerUrl } from '../serverUrl'
+
 export type ServerProfileOrigin = 'configured' | 'browser'
 
 export type ServerProfile = {
@@ -32,7 +34,7 @@ function nonEmptyString(value: unknown): value is string {
 function validInput(value: unknown): value is ServerProfileInput {
   if (!value || typeof value !== 'object') return false
   const candidate = value as Partial<ServerProfileInput>
-  return nonEmptyString(candidate.name) && nonEmptyString(candidate.url)
+  return nonEmptyString(candidate.name) && nonEmptyString(candidate.url) && isServerUrl(candidate.url)
     && (candidate.id === undefined || nonEmptyString(candidate.id))
 }
 
@@ -53,7 +55,7 @@ function normalizeInput(input: ServerProfileInput, id: string, origin: ServerPro
   return {
     id,
     name: input.name.trim(),
-    baseUrl: input.url.trim().replace(/\/+$/, '') || '/',
+    baseUrl: trimServerUrl(input.url) || '/',
     origin,
   }
 }
@@ -86,7 +88,8 @@ export function configuredServerProfiles(
 ): ServerProfile[] {
   const inputs = configuration?.servers.filter(validInput) ?? []
   if (!inputs.length) {
-    return [normalizeInput({ id: 'default', name: 'Default', url: fallbackUrl }, 'default', 'configured')]
+    const url = isServerUrl(fallbackUrl) ? fallbackUrl : '/treetop-api'
+    return [normalizeInput({ id: 'default', name: 'Default', url }, 'default', 'configured')]
   }
 
   const seen = new Set<string>()
@@ -120,7 +123,7 @@ export function writeStoredServerProfiles(
 ) {
   if (!storage) return
   const servers = profiles
-    .filter(({ origin }) => origin === 'browser')
+    .filter(({ origin, baseUrl }) => origin === 'browser' && isServerUrl(baseUrl))
     .map(({ id, name, baseUrl }) => ({ id, name, url: baseUrl }))
   try {
     storage.setItem(SERVER_PROFILES_STORAGE_KEY, JSON.stringify({ activeServer, servers }))
@@ -159,6 +162,7 @@ export function saveBrowserServer(
   if (!nonEmptyString(input.name) || !nonEmptyString(input.url)) {
     throw new Error('Server name and URL are required.')
   }
+  if (!isServerUrl(input.url)) throw new Error(SERVER_URL_ERROR)
   const editing = editingId ? profiles.find(({ id }) => id === editingId) : undefined
   if (editing?.origin === 'configured') throw new Error('Startup-configured servers cannot be edited here.')
   const id = editing?.id ?? browserId()

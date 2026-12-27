@@ -36,6 +36,12 @@ Never put credentials, upload tokens, or other secrets in a profile. See
 [Container and static deployment](deployment.md) for the container proxy
 variables and examples.
 
+Use a root-relative path or an absolute HTTP(S) URL for each server.
+Credentials, queries and fragments are rejected in these URLs. Browser
+profiles with invalid URLs are ignored. Configure tokens separately.
+Vite and the container refuse unknown profile fields. Keep only the fields
+listed above and supply proxy tokens as single-line Bearer credentials.
+
 ## Browser access tokens
 
 Select any configured or browser-managed server to set, replace, or clear its Bearer access token. The password field is always empty when opened; the UI reports only whether a token is configured. Credentials are kept in a separate in-memory map and are never added to `ServerProfile`, local storage, profile JSON, URLs, generated configuration, error text, or analytics.

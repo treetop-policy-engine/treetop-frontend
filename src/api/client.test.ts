@@ -26,6 +26,29 @@ describe('TreetopClient access tokens', () => {
     expect(fetchMock).toHaveBeenCalledWith('https://example.com/api/v1/policies/a%2Fb%3F%23?format=raw', expect.anything())
   })
 
+  it.each(['https://user:secret@server.test', 'https://server.test?key=secret', '/proxy#secret',
+    '//server.test', '/\\server.test', 'http://', 'file:///tmp', 'relative/path'])(
+    'rejects an ambiguous or credential-bearing base URL without reflecting it (%s)',
+    (baseUrl) => {
+      expect(() => new TreetopClient(baseUrl)).toThrow('Server URL')
+      expect(() => validateBrowserAccessToken(baseUrl, 'sample')).toThrow('Server URL')
+      expect(() => new TreetopClient(baseUrl)).not.toThrow(/secret/)
+    },
+  )
+
+  it('redacts reflected tokens in failed items within a successful HTTP response', async () => {
+    const version = { hash: 'hash', loaded_at: '2026-12-26T11:00:00Z', label_set: null, generation: 1 }
+    vi.stubGlobal('fetch', vi.fn(async () => ok(JSON.stringify({
+      results: [{ index: 0, status: 'failed', error: 'invalid secret-token' }], successful: 0, failed: 1, version,
+    }))))
+    const client = new TreetopClient('/', { accessToken: 'secret-token' })
+    const body = await client.authorize({ requests: [{
+      principal: { User: { id: 'alice', groups: [], namespace: [] } },
+      action: { id: 'read', namespace: [] }, resource: { kind: 'Photo', id: '1' },
+    }] })
+    expect(body.results[0].error).toBe('invalid <redacted>')
+  })
+
   it('adds Bearer authorization only to protected paths', async () => {
     const requests: Array<{ url: string; authorization: string | null }> = []
     vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
