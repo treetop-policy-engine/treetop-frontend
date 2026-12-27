@@ -56,10 +56,24 @@ jobs:
         run: |
           docker run --rm \
             --env TREETOP_API_URL=/default \
+            --env 'TREETOP_SERVER_PROFILES={"defaultServer":"test","servers":[{"id":"test","name":"Test","url":"/test"}]}' \
             --env TREETOP_PROXY_TARGET=http://127.0.0.1:9999 \
             --env 'TREETOP_PROXY_TARGETS={"/test":"http://127.0.0.1:10000"}' \
             --env TREETOP_PROXY_ACCESS_TOKEN=test-token \
             treetop-frontend:test nginx -t
+      - name: Reject credential-bearing public URLs
+        run: |
+          for input in 'TREETOP_API_URL=/proxy?key=secret' \
+                       'TREETOP_SERVER_PROFILES=[{"name":"Test","url":"https://user:secret@example.test"}]' \
+                       'TREETOP_SERVER_PROFILES=[{"name":"Test","url":"/test","token":"secret"}]' \
+                       $'TREETOP_PROXY_ACCESS_TOKEN=secret\notherwise-valid' \
+                       'TREETOP_PROXY_ACCESS_TOKENS={"/test":"secret\notherwise-valid"}'; do
+            if message=$(docker run --rm --env "$input" treetop-frontend:test true 2>&1); then
+              echo "Unsafe configuration accepted"
+              exit 1
+            fi
+            [[ "$message" == "${input%%=*} "* && "$message" != *secret* ]]
+          done
       - name: Test runtime configuration
         run: |
           docker run --detach --name treetop-frontend-test \

@@ -1,3 +1,4 @@
+import { isServerUrl, SERVER_URL_ERROR, trimServerUrl } from '../serverUrl'
 import type { components } from './generated'
 import { validateAuthorization, validateStatus, validateVersion } from './validation'
 
@@ -80,7 +81,8 @@ function parseApiError(body: string, token?: string): ApiErrorBody | string {
 }
 
 function normalizeBaseUrl(value: string): string {
-  const trimmed = value.trim().replace(/\/+$/, '')
+  if (!isServerUrl(value)) throw new Error(SERVER_URL_ERROR)
+  const trimmed = trimServerUrl(value)
   return trimmed.endsWith('/api/v1') ? trimmed.slice(0, -7) : trimmed
 }
 
@@ -97,10 +99,14 @@ function isLoopback(hostname: string): boolean {
 }
 
 export function validateBrowserAccessToken(baseUrl: string, accessToken: string): void {
+  validateTokenTransport(normalizeBaseUrl(baseUrl), accessToken)
+}
+
+function validateTokenTransport(normalizedBaseUrl: string, accessToken: string): void {
   if (!ACCESS_TOKEN_PATTERN.test(accessToken)) {
     throw new Error('Access token contains invalid characters.')
   }
-  const effectiveUrl = new URL(normalizeBaseUrl(baseUrl) || '/', browserLocation())
+  const effectiveUrl = new URL(normalizedBaseUrl || '/', browserLocation())
   if (effectiveUrl.protocol === 'http:' && !isLoopback(effectiveUrl.hostname)) {
     throw new Error('Access tokens require HTTPS outside loopback.')
   }
@@ -129,7 +135,7 @@ export class TreetopClient {
 
   constructor(baseUrl: string, options: TreetopClientOptions = {}) {
     this.baseUrl = normalizeBaseUrl(baseUrl)
-    if (options.accessToken !== undefined) validateBrowserAccessToken(this.baseUrl, options.accessToken)
+    if (options.accessToken !== undefined) validateTokenTransport(this.baseUrl, options.accessToken)
     this.#accessToken = options.accessToken
     this.#onUnauthorized = options.onUnauthorized
   }
@@ -185,7 +191,13 @@ export class TreetopClient {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     })
-    return validateAuthorization(response, body, detail)
+    const batch = validateAuthorization(response, body, detail)
+    if (this.#accessToken && batch.failed) {
+      for (const item of batch.results) {
+        if (item.status === 'failed') item.error = item.error.replaceAll(this.#accessToken, '<redacted>')
+      }
+    }
+    return batch
   }
 
   async userPolicies(user: string, namespaces: string[] = [], groups: string[] = []) {

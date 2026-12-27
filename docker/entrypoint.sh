@@ -19,9 +19,30 @@ configured_tokens=${TREETOP_PROXY_ACCESS_TOKENS:-}
 if [ -z "$configured_targets" ]; then configured_targets='{}'; fi
 if [ -z "$configured_tokens" ]; then configured_tokens='{}'; fi
 
-if [ -n "$server_profiles" ] && ! printf '%s' "$server_profiles" \
-  | jq -e 'type == "array" or (type == "object" and (.servers | type == "array"))' >/dev/null; then
-  printf '%s\n' 'TREETOP_SERVER_PROFILES must be a JSON server array or configuration object.' >&2
+# Public configuration is readable before any browser-side validation.
+# Validate the complete values, including embedded line breaks.
+server_url='def server_url:
+  type == "string" and (test("[[:space:]\\\\?#]") | not)
+  and test("\\A(/(?!/)|https?://[^/@]+(/|\\z))"; "i");'
+if ! printf '%s' "$api_url" | jq -Rse "$server_url server_url" >/dev/null; then
+  printf '%s\n' 'TREETOP_API_URL must be a server URL without credentials, query or fragment.' >&2
+  exit 1
+fi
+if [ -n "$server_profiles" ] && ! server_profiles=$(printf '%s' "$server_profiles" \
+  | jq -cse "$server_url"'
+    def public_servers:
+      type == "array" and all(.[];
+        type == "object" and (keys - ["name", "id", "url"] == [])
+        and (.name | type == "string") and ((has("id") | not) or (.id | type == "string"))
+        and (.url | server_url));
+    def public_config:
+      if type == "object" then
+        (keys - ["servers", "defaultServer"] == [])
+        and ((has("defaultServer") | not) or (.defaultServer | type == "string"))
+        and (.servers | public_servers)
+      else public_servers end;
+    select(length == 1) | .[0] | select(public_config)' 2>/dev/null); then
+  printf '%s\n' 'TREETOP_SERVER_PROFILES must contain only public server names, IDs and safe URLs.' >&2
   exit 1
 fi
 
@@ -37,20 +58,20 @@ fi
   printf '%s\n' ');'
 } > "$config_file"
 
-if ! printf '%s' "$configured_targets" | jq -e '
-  type == "object" and all(to_entries[];
-    (.key | test("^/[A-Za-z0-9._~/-]+$") and . != "/")
-    and (.value | type == "string" and test("^https?://[A-Za-z0-9._~:/\\[\\]@!&()*+,=%-]+/?$"))
-  )' >/dev/null; then
+if ! printf '%s' "$configured_targets" | jq -se '
+  length == 1 and (.[0] | type == "object" and all(to_entries[];
+    (.key | test("\\A/[A-Za-z0-9._~/-]+\\z") and . != "/")
+    and (.value | type == "string" and test("\\Ahttps?://[A-Za-z0-9._~:/\\[\\]@!&()*+,=%-]+/?\\z"))
+  ))' >/dev/null 2>&1; then
   printf '%s\n' 'TREETOP_PROXY_TARGETS must map safe URL paths to HTTP(S) upstream URLs.' >&2
   exit 1
 fi
 printf '%s' "$configured_targets" | jq '.' > "$targets_file"
 
 if [ -n "$default_target" ]; then
-  if ! printf '%s' "$api_url" | jq -R -e 'test("^/[A-Za-z0-9._~/-]+$") and . != "/"' >/dev/null \
-    || ! printf '%s' "$default_target" | jq -R -e \
-      'test("^https?://[A-Za-z0-9._~:/\\[\\]@!&()*+,=%-]+/?$")' >/dev/null; then
+  if ! printf '%s' "$api_url" | jq -Rse 'test("\\A/[A-Za-z0-9._~/-]+\\z") and . != "/"' >/dev/null \
+    || ! printf '%s' "$default_target" | jq -Rse \
+      'test("\\Ahttps?://[A-Za-z0-9._~:/\\[\\]@!&()*+,=%-]+/?\\z")' >/dev/null; then
     printf '%s\n' 'TREETOP_PROXY_TARGET requires a path TREETOP_API_URL and a safe HTTP(S) URL.' >&2
     exit 1
   fi
@@ -59,18 +80,18 @@ if [ -n "$default_target" ]; then
   mv "${targets_file}.new" "$targets_file"
 fi
 
-if ! printf '%s' "$configured_tokens" | jq -e '
-  type == "object" and all(to_entries[];
-    (.key | test("^/[A-Za-z0-9._~/-]+$") and . != "/")
-    and (.value | type == "string" and test("^[A-Za-z0-9._~+/=-]+$"))
-  )' >/dev/null; then
+if ! printf '%s' "$configured_tokens" | jq -se '
+  length == 1 and (.[0] | type == "object" and all(to_entries[];
+    (.key | test("\\A/[A-Za-z0-9._~/-]+\\z") and . != "/")
+    and (.value | type == "string" and test("\\A[A-Za-z0-9._~+/-]+=*\\z"))
+  ))' >/dev/null 2>&1; then
   printf '%s\n' 'TREETOP_PROXY_ACCESS_TOKENS must map URL paths to valid Bearer tokens.' >&2
   exit 1
 fi
 printf '%s' "$configured_tokens" | jq '.' > "$tokens_file"
 
 if [ -n "$default_token" ] && ! printf '%s' "$default_token" \
-  | jq -R -e 'test("^[A-Za-z0-9._~+/=-]+$")' >/dev/null; then
+  | jq -Rse 'test("\\A[A-Za-z0-9._~+/-]+=*\\z")' >/dev/null; then
   printf '%s\n' 'TREETOP_PROXY_ACCESS_TOKEN contains invalid Bearer-token characters.' >&2
   exit 1
 fi

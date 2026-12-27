@@ -4,6 +4,12 @@
 
 ### Security
 
+- **Breaking change.** Reject credentials, query strings and fragments in
+  server URLs. Use a root-relative path or an absolute HTTP(S) URL and
+  enter credentials separately. Recreate invalid saved profiles and rotate
+  exposed secrets. Failed authorization items also redact reflected tokens.
+  Vite and the container reject unexpected public profile fields. Keep
+  proxy credentials on one line with padding only at the end.
 - Redact reflected credentials in API error messages and codes. Retain only
   numeric line and column details. Reject blank revision and permit identifiers.
 - **Breaking change.** Token-bearing requests reject redirects. Configure the

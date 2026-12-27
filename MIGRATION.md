@@ -1,5 +1,18 @@
 # Migration guide
 
+## Unreleased server URL validation
+
+Use a root-relative path such as `/treetop-api` or an absolute HTTP(S) URL.
+Remove credentials, queries and fragments. Use the dedicated access token
+field or a server-side proxy credential. Rotate any credentials previously
+pasted into a URL. Invalid stored profiles are ignored and removed when
+browser profiles are next saved. Recreate them with safe URLs. The
+Vite build and container reject configuration containing credential-bearing
+URLs or extra profile fields. Use only `name`, `url` and optional `id` per
+server and `servers` with optional `defaultServer` in a configuration object.
+Proxy tokens must be single-line Bearer values with trailing padding only.
+Correct the deployment variables and rebuild or restart.
+
 ## Unreleased policy lookups
 
 Use a nonempty user ID other than `.` or `..` for both JSON and raw Cedar

@@ -246,6 +246,18 @@ test('keeps access tokens in memory and clears them on reload', async ({ page })
   await expect(page.getByRole('dialog', { name: 'Treetop servers' }).getByText('Token configured.')).not.toBeVisible()
 })
 
+test('does not persist credentials pasted into the server URL', async ({ page }) => {
+  await page.getByRole('button', { name: 'Switch server' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Treetop servers' })
+  await dialog.getByRole('button', { name: 'New' }).click()
+  await dialog.getByLabel('Name').fill('Production')
+  await dialog.getByLabel('Server URL').fill('https://admin:private-value@example.test')
+  await dialog.getByRole('button', { name: 'Save server' }).click()
+  await expect(dialog.getByText(/Server URL must/)).toBeVisible()
+  await expect(dialog.getByText(/private-value/)).not.toBeVisible()
+  expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain('private-value')
+})
+
 test('clears a browser credential when its server URL changes', async ({ page }) => {
   await mockTreetop(page, true, 'treetop-production')
   await mockTreetop(page, true, 'treetop-production-v2')

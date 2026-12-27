@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
+import { assertPublicServerUrls, trimServerUrl } from '../serverUrl'
 import {
   chooseActiveServer,
   configuredServerProfiles,
@@ -7,6 +8,7 @@ import {
   readStoredServerProfiles,
   saveBrowserServer,
   SERVER_PROFILES_STORAGE_KEY,
+  writeStoredServerProfiles,
 } from './serverProfiles'
 
 describe('server profiles', () => {
@@ -68,6 +70,22 @@ describe('server profiles', () => {
     expect(chooseActiveServer(profiles, stored.activeServer, undefined)).toBe('local')
   })
 
+  it.each(['https://user:secret@server.test', '/proxy?key=secret', '/proxy#secret'])(
+    'rejects credentials in a saved URL and drops invalid legacy entries (%s)',
+    (url) => {
+      const safe = configuredServerProfiles(undefined, '/treetop-api')
+      const input = { name: 'Unsafe', url }
+      expect(() => saveBrowserServer(safe, input)).toThrow('Server URL')
+      expect(parseServerProfileConfiguration(JSON.stringify([input]))).toBeUndefined()
+
+      storage.setItem(SERVER_PROFILES_STORAGE_KEY, JSON.stringify({ servers: [input, { name: 'Local', url: '/local' }] }))
+      const profiles = mergeServerProfiles(safe, readStoredServerProfiles(storage))
+      expect(profiles.map(({ baseUrl }) => baseUrl)).toEqual(['/treetop-api', '/local'])
+      writeStoredServerProfiles(storage, profiles, 'default')
+      expect(storage.getItem(SERVER_PROFILES_STORAGE_KEY)).not.toContain('secret')
+    },
+  )
+
   it('ignores the retired single-server storage key', () => {
     storage.setItem('treetop.baseUrl', 'http://old.example.test/')
     expect(readStoredServerProfiles(storage).servers).toEqual([])
@@ -86,5 +104,25 @@ describe('server profiles', () => {
     expect(edited.profiles[1]).toMatchObject({ name: 'Test cluster', baseUrl: '/test-v2' })
     expect(() => saveBrowserServer(edited.profiles, { name: 'No', url: '/no' }, 'default'))
       .toThrow('Startup-configured servers cannot be edited here.')
+  })
+})
+
+describe('build-time profile validation', () => {
+  it('preserves HTTPS and proxy URLs while normalizing long trailing slashes', () => {
+    expect(trimServerUrl('/api' + '/'.repeat(20_000))).toBe('/api')
+    expect(() => assertPublicServerUrls('/api', JSON.stringify({
+      defaultServer: 'work', servers: [{ id: 'work', name: 'Work', url: 'https://example.test:443/api' }],
+    }))).not.toThrow()
+  })
+
+  it.each([
+    ['https://user:secret@example.test', undefined],
+    ['/api', '[{"name":"Test","url":"/proxy?key=secret"}]'],
+    ['/api', '{"servers":[{"name":"Test","url":"/proxy","accessToken":"secret"}]}'],
+    ['/api', 'malformed secret'],
+  ])('prevents credential-bearing public configuration without echoing it', (url, profiles) => {
+    const build = () => assertPublicServerUrls(url, profiles)
+    expect(build).toThrow()
+    expect(build).not.toThrow(/secret/)
   })
 })
